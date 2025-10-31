@@ -14,26 +14,31 @@ export const uploadFile = (file, onUploadProgress) => {
 };
 
 // Active files
-export const getFiles = () => axios.get(FILES_URL);
+export const getFiles = (token) =>
+  axios.get(FILES_URL, { headers: { Authorization: `Bearer ${token}` } });
 
 // Move to trash
-export const deleteFile = (id) => axios.delete(`${FILES_URL}/${id}`);
+export const deleteFile = (id, token) =>
+  axios.delete(`${FILES_URL}/${id}`, { headers: { Authorization: `Bearer ${token}` } });
 
 // Trash
-export const getTrashedFiles = () => axios.get(`${FILES_URL}/trash`);
+export const getTrashedFiles = (token) =>
+  axios.get(`${FILES_URL}/trash`, { headers: { Authorization: `Bearer ${token}` } });
 
-export const restoreFile = (id) =>
-  axios.patch(`${FILES_URL}/${id}/restore`, null);
+export const restoreFile = (id, token) =>
+  axios.patch(`${FILES_URL}/${id}/restore`, null, { headers: { Authorization: `Bearer ${token}` } });
 
-export const deleteFilePermanently = (id) =>
-  axios.delete(`${FILES_URL}/${id}/permanent`);
+export const deleteFilePermanently = (id, token) =>
+  axios.delete(`${FILES_URL}/${id}/permanent`, { headers: { Authorization: `Bearer ${token}` } });
 
 // Favorites
-export const getFavoriteFiles = () =>
-  axios.get(`${FILES_URL}/favorites`);
+export const getFavoriteFiles = (token) =>
+  axios.get(`${FILES_URL}/favorites`, { headers: { Authorization: `Bearer ${token}` } });
 
-export const setFavorite = (id, isFavorite) =>
-  axios.patch(`${FILES_URL}/${id}/favorite`, { isFavorite });
+export const setFavorite = (id, isFavorite, token) =>
+  axios.patch(`${FILES_URL}/${id}/favorite`, { isFavorite }, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
 // Utils
 export const formatBytes = (bytes, decimals = 2) => {

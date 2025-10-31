@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import DashboardHeader from "../components/DashboardHeader";
-import FileCard from "../components/FileCard";
+import FileCard from "../components/Filecard"; // ✅ Correct casing
 import "../styles/DashboardLayout.css";
 import { getFiles, deleteFile, setFavorite } from "../api/fileService"; // ⬅️ added setFavorite
 import { formatBytes } from "../state/useFiles";
@@ -14,31 +14,13 @@ const DashboardLayout = () => {
   // Fetch files from API
   const fetchFiles = async () => {
     try {
-      const res = await getFiles();
-      if (res?.data) {
-        const filesWithProcessedData = res.data.map(file => ({
-          ...file,
-          _id: file._id || file.id,
-          filename: file.filename || file.name,
-          originalname: file.originalname || file.name,
-          mimetype: file.mimetype || file.type,
-          size: file.size || 0,
-        }));
-        setFiles(filesWithProcessedData);
-      } else {
-        setFiles([]);
-      }
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("No token found. Please login again.");
+      const res = await getFiles(token);
+      setFiles(res?.data || []);
     } catch (err) {
       console.error("Error fetching files:", err);
-      if (err.response?.status === 401) {
-        setToast({ message: "Please login again" });
-        setTimeout(() => {
-          localStorage.removeItem("token");
-          window.location.href = "/login";
-        }, 2000);
-      } else {
-        setToast({ message: "Failed to load files" });
-      }
+      setToast({ message: "Failed to load files" });
     }
   };
 

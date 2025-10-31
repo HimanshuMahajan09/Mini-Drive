@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from "react-router-dom";
-import axios from '../../api/axios';
 import './Login.css';
 
 export default function Login() {
@@ -20,43 +19,27 @@ export default function Login() {
     setMessage('');
 
     try {
-      // Validate input
-      if (!formData.username || !formData.password) {
-        setMessage('❌ Please fill in all fields');
-        return;
-      }
-
-      // Make login request
-      const response = await axios.post('/auth/login', {
-        username: formData.username,
-        password: formData.password
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
       });
 
-      const { token, user } = response.data;
+      const data = await response.json();
 
-      // Validate response data
-      if (!token || !user) {
-        throw new Error('Invalid server response');
+      if (response.ok) {
+        // Save JWT token to localStorage
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('username', data.user.username);
+
+        setMessage('✅ Login successful!');
+        setTimeout(() => navigate('/upload'), 1000);
+      } else {
+        setMessage(`❌ ${data.message}`);
       }
-
-      // Save user data
-      localStorage.setItem('token', token);
-      localStorage.setItem('username', user.username);
-      localStorage.setItem('userId', user.id);
-
-      setMessage('✅ Login successful!');
-      
-      // Navigate after a short delay
-      setTimeout(() => {
-        navigate('/upload');
-      }, 1000);
     } catch (error) {
+      setMessage('❌ Server error. Please try again.');
       console.error('Login Error:', error);
-      const errorMessage = error.response?.data?.msg || 'Server error. Please try again.';
-      setMessage(`❌ ${errorMessage}`);
-      
-      // Clear password on error
-      setFormData(prev => ({ ...prev, password: '' }));
     } finally {
       setLoading(false);
     }

@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axios from '../../api/axios';
 import './Signup.css';
 
 export default function Signup() {
   const [formData, setFormData] = useState({
     username: '',
-    email: '',
+    emailOrPhone: '',
     password: '',
     confirmPassword: '',
   });
@@ -21,33 +19,28 @@ export default function Signup() {
     });
   };
 
-  const navigate = useNavigate();
-  
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (formData.password !== formData.confirmPassword) {
-      setMessage('❌ Passwords do not match');
-      return;
-    }
-    
     setLoading(true);
     setMessage('');
 
     try {
-      const response = await axios.post('/auth/register', {
-        username: formData.username,
-        email: formData.email,
-        password: formData.password
+      const response = await fetch('http://localhost:5000/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
       });
 
-      if (response.status === 201) {
+      const data = await response.json();
+
+      if (response.ok) {
         setMessage('✅ Signup successful! Redirecting to login...');
-        setTimeout(() => navigate('/login'), 1500);
+        setTimeout(() => (window.location.href = '/login'), 1500);
+      } else {
+        setMessage(`❌ ${data.message}`);
       }
     } catch (error) {
-      const errorMessage = error.response?.data?.msg || 'Server error. Please try again.';
-      setMessage(`❌ ${errorMessage}`);
+      setMessage('❌ Server error. Please try again.');
       console.error('Signup Error:', error);
     } finally {
       setLoading(false);
@@ -71,7 +64,7 @@ export default function Signup() {
 
           <form onSubmit={handleSubmit}>
             <input type="text" name="username" placeholder="Username" onChange={handleChange} required />
-            <input type="email" name="email" placeholder="Email Address" onChange={handleChange} required />
+            <input type="text" name="emailOrPhone" placeholder="Email / Phone" onChange={handleChange} required />
             <input type="password" name="password" placeholder="Password" onChange={handleChange} required />
             <input type="password" name="confirmPassword" placeholder="Confirm Password" onChange={handleChange} required />
 
