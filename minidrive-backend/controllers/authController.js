@@ -34,36 +34,56 @@ exports.loginUser = async (req, res) => {
   const { username, password } = req.body;
 
   try {
-    let user = await User.findOne({ username });
+    // Validate input
+    if (!username || !password) {
+      return res.status(400).json({ msg: 'Please provide username and password' });
+    }
 
+    // Find user
+    let user = await User.findOne({ username });
     if (!user) {
       return res.status(400).json({ msg: 'Invalid credentials' });
     }
 
+    // Compare password
     const isMatch = await bcrypt.compare(password, user.password);
-
     if (!isMatch) {
       return res.status(400).json({ msg: 'Invalid credentials' });
     }
 
+    // Create token payload
     const payload = {
       user: {
         id: user.id,
       },
     };
 
+    // Sign token
     jwt.sign(
       payload,
       process.env.JWT_SECRET,
-      { expiresIn: 3600 },
+      { expiresIn: '24h' },
       (err, token) => {
-        if (err) throw err;
-        res.json({ token });
+        if (err) {
+          console.error('JWT Sign error:', err);
+          return res.status(500).json({ msg: 'Error generating token' });
+        }
+        
+        // Send response
+        res.json({
+          token,
+          user: {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            avatar: `https://api.dicebear.com/7.x/avatars/svg?seed=${user.username}`,
+          }
+        });
       }
     );
   } catch (err) {
-    console.error(err.message);
-    res.status(500).send('Server error');
+    console.error('Login error:', err);
+    res.status(500).json({ msg: 'Server error', error: err.message });
   }
 };
 

@@ -3,19 +3,17 @@ import Sidebar from "../components/Sidebar";
 import DashboardHeader from "../components/DashboardHeader";
 import "../styles/DashboardLayout.css";
 import "../styles/UploadFilesPage.css";
-import API from "../api/axios";
+import { uploadFile } from "../api/fileService"; // ✅ Import the API
 
 export default function UploadFilesPage() {
   const inputRef = useRef(null);
   const [queue, setQueue] = useState([]);
 
-  function onPick() {
-    inputRef.current?.click();
-  }
+  const onPick = () => inputRef.current?.click();
 
-  function addFiles(fileList) {
+  const addFiles = (fileList) => {
     const items = Array.from(fileList).map((f) => ({
-      id: `${f.name}-${f.size}-${Math.random().toString(36).slice(2)}`,
+      id: `${f.name}-${Date.now()}`,
       file: f,
       name: f.name,
       size: f.size,
@@ -24,79 +22,70 @@ export default function UploadFilesPage() {
       status: "queued",
     }));
     setQueue((q) => [...q, ...items]);
-  }
+  };
 
-  function onInputChange(e) {
+  const onInputChange = (e) => {
     addFiles(e.target.files || []);
     e.target.value = "";
-  }
+  };
 
-  function onDrop(e) {
+  const onDrop = (e) => {
     e.preventDefault();
     if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
-  }
+  };
 
-  function onDragOver(e) {
-    e.preventDefault();
-  }
+  const onDragOver = (e) => e.preventDefault();
 
-  async function startUpload(item) {
-    const formData = new FormData();
-    formData.append("file", item.file);
+  const startUpload = async (itemId) => {
+    const item = queue.find((it) => it.id === itemId);
+    if (!item) return;
+
+    setQueue((q) =>
+      q.map((it) => (it.id === itemId ? { ...it, status: "uploading" } : it))
+    );
 
     try {
-      const response = await API.post("/files", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-        onUploadProgress: (progressEvent) => {
-          const progress = Math.round(
-            (progressEvent.loaded * 100) / progressEvent.total
-          );
-          setQueue((q) =>
-            q.map((it) =>
-              it.id === item.id ? { ...it, progress, status: "uploading" } : it
-            )
-          );
-        },
-      });
+      const token = localStorage.getItem("token");
+      if (!token) throw new Error("No token found. Please login again.");
+
+      const formData = new FormData();
+      formData.append("file", item.file);
+
+      await uploadFile(item.file, token); // call API
 
       setQueue((q) =>
         q.map((it) =>
-          it.id === item.id
-            ? { ...it, status: "done", id: response.data.data._id }
+          it.id === itemId
+            ? { ...it, progress: 100, status: "done" }
             : it
         )
       );
-    } catch (error) {
-      console.error("Error uploading file:", error);
+    } catch (err) {
+      console.error("Upload error:", err);
       setQueue((q) =>
-        q.map((it) => (it.id === item.id ? { ...it, status: "error" } : it))
+        q.map((it) =>
+          it.id === itemId ? { ...it, status: "error" } : it
+        )
       );
     }
-  }
+  };
 
-  function removeItem(id) {
-    setQueue((q) => q.filter((it) => it.id !== id));
-  }
+  const removeItem = (id) => setQueue((q) => q.filter((it) => it.id !== id));
 
   return (
     <div className="app-shell">
       <Sidebar />
-
       <main className="main-area">
         <DashboardHeader />
 
         <section className="upload-wrap">
-          <h1 className="page-title">Upload files</h1>
+          <h1 className="page-title">Upload Files</h1>
 
           <div
             className="upload-dropzone"
             onClick={onPick}
             onDrop={onDrop}
             onDragOver={onDragOver}
-            role="button"
-            tabIndex={0}
           >
             <div className="drop-icon">⤴</div>
             <div className="drop-title">Drag and drop files here</div>
@@ -140,14 +129,14 @@ export default function UploadFilesPage() {
                   {item.status === "queued" && "Queued"}
                   {item.status === "uploading" && `${item.progress}%`}
                   {item.status === "done" && "Completed"}
-                  {item.status === "error" && "Error"}
+                  {item.status === "error" && "Failed"}
                 </div>
 
                 <div className="q-actions">
                   {item.status === "queued" && (
                     <button
                       className="btn"
-                      onClick={() => startUpload(item)}
+                      onClick={() => startUpload(item.id)}
                       title="Start upload"
                     >
                       ▶

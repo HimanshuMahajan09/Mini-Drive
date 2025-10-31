@@ -1,0 +1,103 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import Signup from './pages/auth/Signup';
+import Login from './pages/auth/Login';
+import DashboardLayout from './layouts/DashboardLayout';
+import RecycleBinPage from './pages/RecycleBinPage';
+import UploadFilesPage from './pages/UploadFilesPage';
+import ProfilePage from './pages/ProfilePage';
+import FavoritesPage from './pages/FavoritesPage';
+import ProtectedRoute from './components/ProtectedRoute';
+import PublicRoute from './components/PublicRoute';
+import ErrorBoundary from './components/ErrorBoundary';
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <Router>
+        <Routes>
+          {/* Public Routes */}
+          <Route 
+            path="/login" 
+            element={
+              <PublicRoute>
+                <ErrorBoundary>
+                  <Login />
+                </ErrorBoundary>
+              </PublicRoute>
+            } 
+          />
+          <Route 
+            path="/signup" 
+            element={
+              <PublicRoute>
+                <ErrorBoundary>
+                  <Signup />
+                </ErrorBoundary>
+              </PublicRoute>
+            } 
+          />
+
+          {/* Protected Routes */}
+          <Route 
+            path="/" 
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <DashboardLayout />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/upload" 
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <UploadFilesPage />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/recycle" 
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <RecycleBinPage />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/profile" 
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <ProfilePage />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/favorites" 
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <FavoritesPage />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            } 
+          />
+
+          {/* Catch all route */}
+          <Route 
+            path="*" 
+            element={<Navigate to="/login" replace />} 
+          />
+        </Routes>
+      </Router>
+    </ErrorBoundary>
+  );
+}
+
+export default App;

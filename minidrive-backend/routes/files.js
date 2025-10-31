@@ -56,6 +56,12 @@ const handleMulterError = (err, req, res, next) => {
 
 router.route('/').get(auth, getFiles).post(auth, upload.single('file'), handleMulterError, uploadFile);
 
-router.route('/:id').delete(auth, deleteFile).get(auth, downloadFile);
+// Keep metadata route and also expose a /download path for direct downloads
+router.route('/:id')
+  .delete(auth, deleteFile)
+  .get(auth, downloadFile);
+
+// explicit download endpoint matching frontend expectations
+router.get('/:id/download', auth, downloadFile);
 
 module.exports = router;

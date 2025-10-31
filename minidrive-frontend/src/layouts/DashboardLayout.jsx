@@ -1,105 +1,236 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import DashboardHeader from "../components/DashboardHeader";
+import FileCard from "../components/FileCard";
 import "../styles/DashboardLayout.css";
-import FileList from "../components/FileList";
-import { useFiles, formatBytes } from "../state/useFiles";
+import { getFiles, deleteFile, setFavorite } from "../api/fileService"; // ⬅️ added setFavorite
+import { formatBytes } from "../state/useFiles";
 
 const DashboardLayout = () => {
-  const fs = useFiles();
+  const [files, setFiles] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  // Fetch files from API
+  const fetchFiles = async () => {
+    try {
+      const res = await getFiles();
+      if (res?.data) {
+        const filesWithProcessedData = res.data.map(file => ({
+          ...file,
+          _id: file._id || file.id,
+          filename: file.filename || file.name,
+          originalname: file.originalname || file.name,
+          mimetype: file.mimetype || file.type,
+          size: file.size || 0,
+        }));
+        setFiles(filesWithProcessedData);
+      } else {
+        setFiles([]);
+      }
+    } catch (err) {
+      console.error("Error fetching files:", err);
+      if (err.response?.status === 401) {
+        setToast({ message: "Please login again" });
+        setTimeout(() => {
+          localStorage.removeItem("token");
+          window.location.href = "/login";
+        }, 2000);
+      } else {
+        setToast({ message: "Failed to load files" });
+      }
+    }
+  };
+
+  useEffect(() => {
+    fetchFiles();
+  }, []);
+
+  const showDetails = (file) => setSelected(file);
+  const hideDetails = () => setSelected(null);
+
+  const downloadFile = async (fileId) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `http://localhost:5000/api/files/${fileId}/download`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const file = files.find((f) => f._id === fileId);
+      a.download = file?.name || file?.originalname || "file";
+      a.href = url;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      setToast({ message: "Download failed" });
+    }
+  };
+
+  const removeFile = async (fileId) => {
+    try {
+      const token = localStorage.getItem("token");
+      await deleteFile(fileId, token);
+      setFiles((prev) => prev.filter((f) => f._id !== fileId));
+      setToast({ message: "File deleted successfully" });
+      hideDetails();
+    } catch (err) {
+      console.error(err);
+      setToast({ message: "Failed to delete file" });
+    }
+  };
+
+  const normalizeFileType = (mimetype = "") => {
+    if (!mimetype) return "File";
+    if (mimetype.includes("image")) return "Image";
+    if (mimetype.includes("video")) return "Video";
+    if (mimetype.includes("audio")) return "Audio";
+    if (mimetype.includes("pdf")) return "PDF";
+    if (
+      mimetype.includes("word") ||
+      mimetype.includes("officedocument") ||
+      mimetype.includes("document")
+    )
+      return "Word";
+    if (mimetype.includes("excel")) return "Excel";
+    if (mimetype.includes("text")) return "Text";
+    return "File";
+  };
+
+  const getFileIcon = (type = "") => {
+    const t = normalizeFileType(type);
+    switch (t) {
+      case "Image":
+        return "🖼️";
+      case "Video":
+        return "🎬";
+      case "Audio":
+        return "🎵";
+      case "PDF":
+        return "📄";
+      case "Word":
+        return "📝";
+      case "Excel":
+        return "📊";
+      case "Text":
+        return "📄";
+      default:
+        return "📁";
+    }
+  };
+
+  // ⬇️ added minimal handler (used only by the new drawer button)
+  const handleToggleFavorite = async (fileId, next) => {
+    try {
+      const token = localStorage.getItem("token");
+      await setFavorite(fileId, next, token);
+      setFiles((prev) => prev.map((f) => (f._id === fileId ? { ...f, isFavorite: next } : f)));
+      setSelected((prev) => (prev && prev._id === fileId ? { ...prev, isFavorite: next } : prev));
+      setToast({ message: next ? "Added to favorites ⭐" : "Removed from favorites ✖️" });
+    } catch (err) {
+      console.error(err);
+      setToast({ message: "Failed to update favorite" });
+    }
+  };
 
   return (
     <div className="app-shell">
       <Sidebar />
-
       <main className="main-area">
-        <DashboardHeader query={fs.query} onQuery={fs.setQuery} />
+        <DashboardHeader />
 
         <div className="grid-2">
-          {/* Center column */}
           <section className="center-column">
-            <FileList />
+            <div className="section">
+              <h3 className="section-title">Recent files</h3>
+              <div className="file-cards-grid">
+                {files.length === 0 && <p>No files found.</p>}
+                {files.map((f) => (
+                  <FileCard
+                    key={f._id}
+                    file={f}
+                    onDetails={showDetails} // ✅ use existing function
+                    getFileIcon={getFileIcon}
+                    formatBytes={formatBytes}
+                  />
+                ))}
+              </div>
+            </div>
           </section>
-
-          {/* Right column */}
-          <aside className="right-column">
-            <div className="upload-tile">
-              <div className="upload-icon">⤴️</div>
-              <div className="upload-text">Add new files</div>
-            </div>
-
-            <div className="storage-card">
-              <div className="storage-title">
-                Your storage <span className="storage-left">25% left</span>
-              </div>
-              <div className="storage-sub">75 GB of 100 GB are used</div>
-              <div className="progress-rail">
-                <div className="progress-bar" style={{ width: "75%" }} />
-              </div>
-            </div>
-          </aside>
         </div>
-        {fs.selected && (
+
+        {/* File Details Drawer */}
+        {selected && (
           <div className="details-drawer">
-            {(() => {
-              const f = fs.get(fs.selected);
-              if (!f) return null;
-              return (
-                <div className="details-panel">
-                  <div className="details-head">
-                    <div className="details-icon">🗂️</div>
-                    <div>
-                      <div className="details-name">{f.name}</div>
-                      <div className="details-sub">{f.kind} • {formatBytes(f.size)}</div>
-                    </div>
-                    <button className="details-close" onClick={fs.hideDetails}>✕</button>
+            <div className="details-panel">
+              <div className="details-head">
+                <div className="details-icon" style={{ fontSize: "2rem" }}>
+                  {getFileIcon(selected.mimetype)}
+                </div>
+                <div>
+                  <div className="details-name">
+                    {selected.originalname || selected.filename}
                   </div>
-
-                  <div className="details-grid">
-                    <div>
-                      <div className="label">Type</div>
-                      <div className="value">{f.type}</div>
-                    </div>
-                    <div>
-                      <div className="label">Path</div>
-                      <div className="value">{f.path}</div>
-                    </div>
-                    <div>
-                      <div className="label">Uploaded</div>
-                      <div className="value">{f.uploaded}</div>
-                    </div>
-                    <div>
-                      <div className="label">Status</div>
-                      <div className="value">{f.status}</div>
-                    </div>
-                    <div>
-                      <div className="label">Owners</div>
-                      <div className="value">{(f.owners || []).join(", ")}</div>
-                    </div>
-                  </div>
-
-                  <div className="details-actions">
-                    <button onClick={() => fs.actions.download(f._id)}>Download</button>
-                    <button onClick={() => fs.actions.share(f._id)}>Share</button>
-                    <button className="danger" onClick={() => { fs.actions.remove(f._id); fs.hideDetails(); }}>Delete</button>
+                  <div className="details-sub">
+                    {normalizeFileType(selected.mimetype)} •{" "}
+                    {formatBytes(selected.size || 0)}
                   </div>
                 </div>
-              );
-            })()}
-          </div>
-        )}
-        {fs.toast && (
-          <div className="toast">
-            <span>{fs.toast.message}</span>
-            {fs.toast.actionLabel && (
-              <button onClick={() => { fs.toast.onAction?.(); fs.setToast(null); }}>
-                {fs.toast.actionLabel}
-              </button>
-            )}
-            <button className="toast-close" onClick={() => fs.setToast(null)}>✕</button>
+                <button className="details-close" onClick={hideDetails}>
+                  ✕
+                </button>
+              </div>
+
+              <div className="details-grid">
+                <div>
+                  <div className="label">Path</div>
+                  <div className="value">{selected.path || "-"}</div>
+                </div>
+                <div>
+                  <div className="label">Uploaded</div>
+                  <div className="value">
+                    {selected.uploadedAt
+                      ? new Date(selected.uploadedAt).toLocaleString()
+                      : "-"}
+                  </div>
+                </div>
+                <div>
+                  <div className="label">Status</div>
+                  <div className="value">{selected.status || "Available"}</div>
+                </div>
+              </div>
+
+              <div className="details-actions">
+                {/* ⬇️ NEW Favorite button — only this line block is added */}
+                <button
+                  onClick={() => handleToggleFavorite(selected._id, !selected.isFavorite)}
+                  title={selected.isFavorite ? "Unfavorite" : "Favorite"}
+                >
+                  {selected.isFavorite ? "★ Unfavorite" : "☆ Favorite"}
+                </button>
+
+                <button onClick={() => downloadFile(selected._id)}>Download</button>
+                <button onClick={() => alert("Share logic")}>Share</button>
+                <button className="danger" onClick={() => removeFile(selected._id)}>
+                  Delete
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
+        {toast && (
+          <div className="toast">
+            <span>{toast.message}</span>
+            <button className="toast-close" onClick={() => setToast(null)}>
+              ✕
+            </button>
+          </div>
+        )}
       </main>
     </div>
   );

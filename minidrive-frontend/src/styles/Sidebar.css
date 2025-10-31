@@ -15,8 +15,7 @@
 
 .avatar {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
   margin-bottom: 26px;
 }
 
@@ -24,21 +23,6 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  margin-bottom: 10px;
-}
-
-.profile-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.username {
-  color: #fff;
-  font-weight: 600;
-  margin-top: 8px;
-  font-size: 1rem;
 }
 
 .nav {
@@ -101,13 +85,6 @@
 
 .signup-btn {
   background: #1e4ed8;
-}
-
-.logout-btn {
-  background: #dc2626;
-  border: none;
-  cursor: pointer;
-  width: 100%;
 }
 
 .auth-btn:hover {

@@ -1,70 +1,81 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from "react-router-dom";
-import API from '../../api/axios';
-import './Login.css'; // separate file for color tweaks
+import axios from '../../api/axios';
+import './Login.css';
 
 export default function Login() {
-  const [formData, setFormData] = useState({
-    username: '',
-    password: '',
-    remember: false,
-  });
-  const [error, setError] = useState('');
+  const [formData, setFormData] = useState({ username: '', password: '', remember: false });
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData({
-      ...formData,
-      [name]: type === 'checkbox' ? checked : value,
-    });
+    setFormData({ ...formData, [name]: type === 'checkbox' ? checked : value });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    setLoading(true);
+    setMessage('');
 
     try {
-      const res = await API.post('/auth/login', {
-        username: formData.username,
-        password: formData.password,
-      });
-      
-      localStorage.setItem('token', res.data.token);
-      
-      // Get user profile after successful login
-      const userRes = await API.get('/auth/profile');
-      localStorage.setItem('userProfile', JSON.stringify(userRes.data));
-      
-      navigate('/');
-    } catch (err) {
-      if (err.response) {
-        setError(err.response.data.msg);
-      } else {
-        setError('Something went wrong. Please try again.');
+      // Validate input
+      if (!formData.username || !formData.password) {
+        setMessage('❌ Please fill in all fields');
+        return;
       }
+
+      // Make login request
+      const response = await axios.post('/auth/login', {
+        username: formData.username,
+        password: formData.password
+      });
+
+      const { token, user } = response.data;
+
+      // Validate response data
+      if (!token || !user) {
+        throw new Error('Invalid server response');
+      }
+
+      // Save user data
+      localStorage.setItem('token', token);
+      localStorage.setItem('username', user.username);
+      localStorage.setItem('userId', user.id);
+
+      setMessage('✅ Login successful!');
+      
+      // Navigate after a short delay
+      setTimeout(() => {
+        navigate('/upload');
+      }, 1000);
+    } catch (error) {
+      console.error('Login Error:', error);
+      const errorMessage = error.response?.data?.msg || 'Server error. Please try again.';
+      setMessage(`❌ ${errorMessage}`);
+      
+      // Clear password on error
+      setFormData(prev => ({ ...prev, password: '' }));
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="login-container">
-      {/* Gradient Circles */}
       <div className="circle circle-1"></div>
       <div className="circle circle-2"></div>
 
-      {/* Left Section */}
       <div className="left-section">
         <h1 className="headline">Welcome Back .!</h1>
         <p className="tagline">Continue Your Work.</p>
       </div>
 
-      {/* Right Section */}
       <div className="right-section">
         <div className="login-card">
           <h2>Login</h2>
           <p className="subtitle">Glad you're back.!</p>
-
-          {error && <p className="error">{error}</p>}
 
           <form onSubmit={handleSubmit}>
             <input
@@ -97,8 +108,12 @@ export default function Login() {
               <a href="#" className="forgot-link">Forgot password?</a>
             </div>
 
-            <button type="submit">Login</button>
+            <button type="submit" disabled={loading}>
+              {loading ? 'Logging in...' : 'Login'}
+            </button>
           </form>
+
+          {message && <p className="message">{message}</p>}
 
           <div className="footer-links">
             <p>Don’t have an account? <Link to="/signup">Signup</Link></p>
